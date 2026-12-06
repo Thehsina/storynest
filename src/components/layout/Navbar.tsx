@@ -5,15 +5,12 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b border-[#eadcf8]/70 bg-[#faf6f0]/85 backdrop-blur-md">
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6 sm:py-3 lg:px-8">
-        <NavLink to="/" className="group inline-flex items-center gap-2 sm:gap-3 shrink-0">
+        <NavLink to="/" className="group inline-flex items-center shrink-0">
           <img
-            src="/logo-mark.png"
-            alt="StoryNest Logo"
-            className="h-8 w-8 sm:h-11 sm:w-11 object-contain transition-transform group-hover:scale-105 filter drop-shadow-md"
+            src="/logo.png"
+            alt="StoryNest"
+            className="h-7 sm:h-9 md:h-10 w-auto object-contain transition-transform group-hover:scale-[1.03]"
           />
-          <span className="font-display text-xl sm:text-2xl md:text-3xl font-bold tracking-tight text-[#2f2840]">
-            StoryNest
-          </span>
         </NavLink>
 
         <nav aria-label="Main navigation" className="flex items-center gap-1.5 sm:gap-2 shrink-0">
