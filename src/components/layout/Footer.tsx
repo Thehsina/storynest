@@ -13,7 +13,7 @@ export function Footer() {
         </Link>
 
         <p className="text-xs text-[#8b7aa8]">
-          © {new Date().getFullYear()} StoryNest. Simple magical stories for children.
+          © {new Date().getFullYear()} StoryNest. Interactive stories for curious kids.
         </p>
       </div>
     </footer>

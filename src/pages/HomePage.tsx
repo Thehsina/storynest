@@ -24,11 +24,11 @@ export function HomePage() {
           </div>
 
           <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[#2a2238] leading-tight">
-            Big stories for little imaginations.
+            A cozy nest for magical stories.
           </h1>
 
           <p className="max-w-xl mx-auto text-lg sm:text-xl text-[#5c536c] leading-relaxed">
-            Read, listen, and explore magical stories.
+            Read, listen, and dream together.
           </p>
 
           {/* Storybook Signature Creator Credit */}
