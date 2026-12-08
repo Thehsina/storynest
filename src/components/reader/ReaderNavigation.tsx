@@ -1,148 +1,155 @@
-import { motion } from 'framer-motion'
-import { ArrowLeft, ArrowRight, CheckCircle2, Sparkles } from 'lucide-react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { ArrowLeft, ArrowRight, Book, BookOpen, Ear, Hand, Sparkles } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 type ReaderNavigationProps = {
   currentPageIndex: number
   totalPages: number
+  isBookClosed: boolean
+  readingMode: 'listen' | 'self'
+  hintText?: string
+  discoveryMessage?: string | null
+  narrationControl: ReactNode
   onPrevPage: () => void
   onNextPage: () => void
-  onSelectPage: (index: number) => void
-  onFinish?: () => void
+  onToggleBookClosed: () => void
+  onChangeReadingMode: (mode: 'listen' | 'self') => void
 }
 
 export function ReaderNavigation({
   currentPageIndex,
   totalPages,
+  isBookClosed,
+  readingMode,
+  hintText,
+  discoveryMessage,
+  narrationControl,
   onPrevPage,
   onNextPage,
-  onSelectPage,
-  onFinish,
+  onToggleBookClosed,
+  onChangeReadingMode,
 }: ReaderNavigationProps) {
   const isFirstPage = currentPageIndex === 0
   const isLastPage = currentPageIndex === totalPages - 1
-  const progressPercent = Math.round(
-    ((currentPageIndex + 1) / totalPages) * 100,
-  )
+  const activeHint = discoveryMessage || hintText
 
   return (
-    <footer className="relative z-40 w-full px-3 py-2.5 sm:px-6 sm:py-3.5 bg-slate-950/85 backdrop-blur-xl border-t border-slate-800/80 text-slate-100 shadow-[0_-8px_30px_rgba(0,0,0,0.5)]">
-      <div className="max-w-5xl mx-auto flex flex-col gap-2">
-        {/* Subtle Progress Bar */}
-        <div className="w-full max-w-md mx-auto flex items-center gap-3 px-2">
-          <div
-            className="h-1.5 flex-1 rounded-full bg-slate-800/90 overflow-hidden ring-1 ring-amber-400/20 shadow-inner"
-            role="progressbar"
-            aria-valuenow={currentPageIndex + 1}
-            aria-valuemin={1}
-            aria-valuemax={totalPages}
-            aria-label={`Page progress: ${currentPageIndex + 1} of ${totalPages}`}
-          >
-            <motion.div
-              className="h-full bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-300 rounded-full shadow-[0_0_10px_rgba(251,191,36,0.8)]"
-              initial={{ width: 0 }}
-              animate={{ width: `${progressPercent}%` }}
-              transition={{ duration: 0.4, ease: 'easeOut' }}
-            />
-          </div>
-          <span className="text-[11px] font-bold text-amber-300 min-w-[36px] text-right tracking-wide">
-            {progressPercent}%
+    <footer className="relative z-40 w-full px-3 pb-3 pt-1 sm:px-6 sm:pb-4 pointer-events-none">
+      <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-2.5">
+        {/* Left Spacer on Desktop to keep center controls balanced */}
+        <div className="hidden md:flex items-center gap-2 min-w-[220px]">
+          <span className="text-xs font-medium text-amber-100/70 bg-[#14183c]/65 px-3 py-1.5 rounded-full border border-amber-300/20 backdrop-blur-md">
+            Drag scene to tilt · ← → to flip
           </span>
         </div>
 
-        {/* Navigation Bar Row */}
-        <div className="flex items-center justify-between w-full gap-2 pt-0.5">
-          {/* Previous Button */}
-          <motion.button
-            type="button"
-            onClick={onPrevPage}
-            disabled={isFirstPage}
-            whileHover={!isFirstPage ? { scale: 1.05 } : undefined}
-            whileTap={!isFirstPage ? { scale: 0.95 } : undefined}
-            aria-label="Previous page"
-            className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-bold transition-all focus:outline-none focus:ring-2 focus:ring-amber-400 min-h-[48px] min-w-[105px] justify-center cursor-pointer ${
-              isFirstPage
-                ? 'opacity-30 bg-slate-900 text-slate-500 cursor-not-allowed border border-slate-800/50'
-                : 'bg-slate-800/90 hover:bg-slate-700/90 text-slate-100 border border-amber-400/30 shadow-lg shadow-black/40'
-            }`}
-          >
-            <ArrowLeft className="w-4 h-4 text-amber-300" aria-hidden />
-            <span>Previous</span>
-          </motion.button>
-
-          {/* Center: Glowing Page Dots */}
-          <div className="flex items-center justify-center gap-2 px-3 py-1.5 rounded-full bg-slate-900/80 border border-slate-800 shadow-inner">
-            {Array.from({ length: totalPages }).map((_, idx) => {
-              const isActive = idx === currentPageIndex
-              return (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => onSelectPage(idx)}
-                  aria-label={`Go to page ${idx + 1}`}
-                  aria-current={isActive ? 'page' : undefined}
-                  className="group relative p-1.5 focus:outline-none cursor-pointer"
-                >
-                  <motion.span
-                    animate={{
-                      scale: isActive ? 1.25 : 1,
-                      width: isActive ? '20px' : '10px',
-                    }}
-                    transition={{ type: 'spring', stiffness: 350, damping: 25 }}
-                    className={`block h-2.5 rounded-full transition-colors ${
-                      isActive
-                        ? 'bg-amber-400 shadow-[0_0_12px_rgba(251,191,36,0.9)]'
-                        : 'bg-slate-700 group-hover:bg-amber-300/60'
-                    }`}
-                  />
-                </button>
-              )
-            })}
-          </div>
-
-          {/* Next / Finish Primary Action Button */}
-          {isLastPage ? (
+        {/* Center: Circular Prev/Next + Primary Narration Pill + Mode Bar */}
+        <div className="pointer-events-auto flex flex-col items-center gap-2">
+          <div className="flex items-center gap-3">
             <motion.button
               type="button"
-              onClick={onFinish || onNextPage}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              aria-label="Finish reading story"
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-300 active:from-amber-500 text-slate-950 font-extrabold text-sm shadow-[0_4px_20px_rgba(251,191,36,0.4)] transition-all focus:outline-none focus:ring-2 focus:ring-amber-300 min-h-[48px] min-w-[105px] justify-center cursor-pointer"
+              onClick={onPrevPage}
+              disabled={isFirstPage || isBookClosed}
+              whileHover={!isFirstPage && !isBookClosed ? { scale: 1.08 } : undefined}
+              whileTap={!isFirstPage && !isBookClosed ? { scale: 0.92 } : undefined}
+              aria-label="Previous page"
+              title="Previous page"
+              className={`gold-pill-btn w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-opacity cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-300 ${
+                isFirstPage || isBookClosed
+                  ? 'opacity-35 cursor-not-allowed'
+                  : 'text-amber-100'
+              }`}
             >
-              <span>Finish</span>
-              <CheckCircle2 className="w-5 h-5 text-slate-950" aria-hidden />
+              <ArrowLeft className="w-5 h-5 text-amber-200" aria-hidden />
             </motion.button>
-          ) : (
+
+            {narrationControl}
+
             <motion.button
               type="button"
               onClick={onNextPage}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              aria-label="Next page"
-              className="inline-flex items-center gap-2 px-6 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-300 active:from-amber-500 text-slate-950 font-extrabold text-sm shadow-[0_4px_20px_rgba(251,191,36,0.4)] transition-all focus:outline-none focus:ring-2 focus:ring-amber-300 min-h-[48px] min-w-[105px] justify-center cursor-pointer"
+              disabled={isBookClosed}
+              whileHover={!isBookClosed ? { scale: 1.08 } : undefined}
+              whileTap={!isBookClosed ? { scale: 0.92 } : undefined}
+              aria-label={isLastPage ? 'Finish story' : 'Next page'}
+              title={isLastPage ? 'Finish story' : 'Next page'}
+              className={`gold-pill-btn w-11 h-11 sm:w-12 sm:h-12 rounded-full flex items-center justify-center transition-opacity cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-300 ${
+                isBookClosed ? 'opacity-35 cursor-not-allowed' : 'text-amber-100'
+              }`}
             >
-              <span>Next</span>
-              <ArrowRight className="w-5 h-5 text-slate-950" aria-hidden />
+              <ArrowRight className="w-5 h-5 text-amber-200" aria-hidden />
             </motion.button>
-          )}
+          </div>
+
+          {/* TaleBloom-style Secondary Mode Bar */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={onToggleBookClosed}
+              className="gold-pill-btn inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold text-amber-100 cursor-pointer transition-transform hover:scale-105"
+            >
+              {isBookClosed ? (
+                <>
+                  <BookOpen className="w-3.5 h-3.5 text-amber-300" aria-hidden />
+                  <span>Open book</span>
+                </>
+              ) : (
+                <>
+                  <Book className="w-3.5 h-3.5 text-amber-300" aria-hidden />
+                  <span>Close book</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onChangeReadingMode('listen')}
+              aria-pressed={readingMode === 'listen'}
+              className={`gold-pill-btn inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold cursor-pointer transition-all hover:scale-105 ${
+                readingMode === 'listen'
+                  ? 'ring-2 ring-amber-300 text-amber-200'
+                  : 'text-amber-100/75'
+              }`}
+            >
+              <Ear className="w-3.5 h-3.5 text-amber-300" aria-hidden />
+              <span>Read to me</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onChangeReadingMode('self')}
+              aria-pressed={readingMode === 'self'}
+              className={`gold-pill-btn inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold cursor-pointer transition-all hover:scale-105 ${
+                readingMode === 'self'
+                  ? 'ring-2 ring-amber-300 text-amber-200'
+                  : 'text-amber-100/75'
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5 text-amber-300" aria-hidden />
+              <span>I&apos;ll read</span>
+            </button>
+          </div>
         </div>
 
-        {/* Keyboard navigation helper footnote */}
-        <p className="text-[11px] text-slate-400 text-center hidden md:flex items-center justify-center gap-1">
-          <Sparkles className="w-3 h-3 text-amber-400" />
-          <span>Press</span>
-          <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700 text-[10px] font-mono">
-            ←
-          </kbd>
-          <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700 text-[10px] font-mono">
-            →
-          </kbd>
-          <span>or</span>
-          <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700 text-[10px] font-mono">
-            Space
-          </kbd>
-          <span>to flip pages</span>
-        </p>
+        {/* Right: Stitched Lavender Interactive Discovery Hint Pill */}
+        <div className="min-w-[220px] flex justify-center md:justify-end pointer-events-auto">
+          <AnimatePresence mode="wait">
+            {activeHint && !isBookClosed && (
+              <motion.div
+                key={activeHint}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                className="stitched-hint-pill rounded-full p-1 max-w-xs"
+              >
+                <div className="stitched-hint-inner rounded-full px-3.5 py-1.5 flex items-center gap-2 text-xs font-semibold text-amber-50">
+                  <Hand className="w-3.5 h-3.5 text-amber-200 shrink-0" aria-hidden />
+                  <span className="truncate">{activeHint}</span>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
       </div>
     </footer>
   )

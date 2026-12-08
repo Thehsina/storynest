@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { AlertCircle, Pause, Play, Volume2, VolumeX } from 'lucide-react'
+import { Pause, Play, Volume2, VolumeX } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { speakText, stopSpeech } from '../../utils/textToSpeech'
 
@@ -7,16 +7,20 @@ type NarrationControlProps = {
   audioSrc?: string
   textToRead?: string
   onStateChange?: (isPlaying: boolean) => void
+  onCharIndexChange?: (charIndex: number | null) => void
   className?: string
   isActive?: boolean
+  compact?: boolean
 }
 
 export function NarrationControl({
   audioSrc,
   textToRead,
   onStateChange,
+  onCharIndexChange,
   className = '',
   isActive = true,
+  compact = false,
 }: NarrationControlProps) {
   const [isPlaying, setIsPlaying] = useState(false)
   const [isMuted, setIsMuted] = useState(false)
@@ -26,23 +30,44 @@ export function NarrationControl({
   const [isUsingSpeechFallback, setIsUsingSpeechFallback] = useState(false)
 
   const [prevAudioSrc, setPrevAudioSrc] = useState(audioSrc)
+  const [prevText, setPrevText] = useState(textToRead)
+  const [prevIsActive, setPrevIsActive] = useState(isActive)
+
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const speechFallbackTimerRef = useRef<number | null>(null)
+
+  const clearSpeechTimer = () => {
+    if (speechFallbackTimerRef.current !== null) {
+      window.clearInterval(speechFallbackTimerRef.current)
+      speechFallbackTimerRef.current = null
+    }
+  }
 
   // Stop audio immediately when component becomes inactive
+  if (isActive !== prevIsActive) {
+    setPrevIsActive(isActive)
+    if (!isActive) {
+      setIsPlaying(false)
+    }
+  }
+
   useEffect(() => {
     if (!isActive) {
       if (audioRef.current) {
         audioRef.current.pause()
         audioRef.current.currentTime = 0
       }
+      clearSpeechTimer()
       stopSpeech()
-      setIsPlaying(false)
-      if (onStateChange) onStateChange(false)
+      onStateChange?.(false)
+      onCharIndexChange?.(null)
     }
-  }, [isActive, onStateChange])
+  }, [isActive, onStateChange, onCharIndexChange])
 
-  // Reset state when audioSrc prop changes
-  if (audioSrc !== prevAudioSrc) {
+  // Reset state when audioSrc or textToRead changes
+  if (audioSrc !== prevAudioSrc || textToRead !== prevText) {
     setPrevAudioSrc(audioSrc)
+    setPrevText(textToRead)
     setIsPlaying(false)
     setCurrentTime(0)
     setDuration(0)
@@ -50,25 +75,22 @@ export function NarrationControl({
     setIsUsingSpeechFallback(false)
   }
 
-  const audioRef = useRef<HTMLAudioElement | null>(null)
-
   // Clean up and load new audio on audioSrc change
   useEffect(() => {
-    // 1. Stop any currently playing HTML5 audio
     if (audioRef.current) {
       audioRef.current.pause()
       audioRef.current.currentTime = 0
       audioRef.current = null
     }
 
-    // 2. Stop any active Web Speech TTS fallback
+    clearSpeechTimer()
     stopSpeech()
+    onCharIndexChange?.(null)
 
     if (!audioSrc) {
       return
     }
 
-    // Create new HTML5 Audio instance
     const audio = new Audio()
     audio.src = audioSrc
     audio.preload = 'metadata'
@@ -83,31 +105,38 @@ export function NarrationControl({
 
     const handleTimeUpdate = () => {
       if (audioRef.current) {
-        setCurrentTime(audioRef.current.currentTime || 0)
+        const ct = audioRef.current.currentTime || 0
+        const dur = audioRef.current.duration || 0
+        setCurrentTime(ct)
+        if (dur > 0 && textToRead) {
+          const ratio = Math.min(0.99, Math.max(0, ct / dur))
+          onCharIndexChange?.(Math.floor(ratio * textToRead.length))
+        }
       }
     }
 
     const handleEnded = () => {
       setIsPlaying(false)
       setCurrentTime(0)
-      if (onStateChange) onStateChange(false)
+      onStateChange?.(false)
+      onCharIndexChange?.(null)
     }
 
     const handleError = () => {
-      // Audio file missing or failed to load (e.g. 404 before file is dropped in)
       setAudioError(true)
       setIsPlaying(false)
-      if (onStateChange) onStateChange(false)
+      onStateChange?.(false)
+      onCharIndexChange?.(null)
     }
 
     const handlePause = () => {
       setIsPlaying(false)
-      if (onStateChange) onStateChange(false)
+      onStateChange?.(false)
     }
 
     const handlePlay = () => {
       setIsPlaying(true)
-      if (onStateChange) onStateChange(true)
+      onStateChange?.(true)
     }
 
     audio.addEventListener('loadedmetadata', handleLoadedMetadata)
@@ -127,37 +156,82 @@ export function NarrationControl({
       audio.pause()
       audio.currentTime = 0
     }
-  }, [audioSrc, onStateChange])
+  }, [audioSrc, textToRead, onStateChange, onCharIndexChange])
 
-  // Cleanup on component unmount
+  // Cleanup on unmount
   useEffect(() => {
     return () => {
       if (audioRef.current) {
         audioRef.current.pause()
         audioRef.current.currentTime = 0
       }
+      clearSpeechTimer()
       stopSpeech()
     }
   }, [])
 
+  const triggerSpeechFallback = () => {
+    if (!textToRead) return
+    setIsUsingSpeechFallback(true)
+    setIsPlaying(true)
+    onStateChange?.(true)
+
+    let boundarySeen = false
+    const startMs = Date.now()
+    const approxDurationMs = Math.max(2000, textToRead.split(/\s+/).length * 390)
+
+    clearSpeechTimer()
+    speechFallbackTimerRef.current = window.setInterval(() => {
+      if (boundarySeen) return
+      const elapsed = Date.now() - startMs
+      const ratio = Math.min(0.98, elapsed / approxDurationMs)
+      onCharIndexChange?.(Math.floor(ratio * textToRead.length))
+    }, 120)
+
+    const success = speakText(
+      textToRead,
+      () => {
+        clearSpeechTimer()
+        setIsPlaying(false)
+        setIsUsingSpeechFallback(false)
+        onStateChange?.(false)
+        onCharIndexChange?.(null)
+      },
+      () => {
+        setIsPlaying(true)
+      },
+      (charIdx) => {
+        boundarySeen = true
+        onCharIndexChange?.(charIdx)
+      },
+    )
+
+    if (!success) {
+      clearSpeechTimer()
+      setIsPlaying(false)
+      setIsUsingSpeechFallback(false)
+      onStateChange?.(false)
+      onCharIndexChange?.(null)
+    }
+  }
+
   const togglePlay = () => {
     if (isPlaying) {
-      // Pause
       if (isUsingSpeechFallback) {
+        clearSpeechTimer()
         stopSpeech()
         setIsPlaying(false)
-        if (onStateChange) onStateChange(false)
+        onStateChange?.(false)
+        onCharIndexChange?.(null)
       } else if (audioRef.current) {
         audioRef.current.pause()
       }
     } else {
-      // Play
       if (!audioError && audioRef.current) {
         audioRef.current.muted = isMuted
         const playPromise = audioRef.current.play()
         if (playPromise !== undefined) {
           playPromise.catch(() => {
-            // Browser autoplay policy or load error -> fallback to Speech API
             if (textToRead) {
               triggerSpeechFallback()
             }
@@ -166,31 +240,6 @@ export function NarrationControl({
       } else if (textToRead) {
         triggerSpeechFallback()
       }
-    }
-  }
-
-  const triggerSpeechFallback = () => {
-    if (!textToRead) return
-    setIsUsingSpeechFallback(true)
-    setIsPlaying(true)
-    if (onStateChange) onStateChange(true)
-
-    const success = speakText(
-      textToRead,
-      () => {
-        setIsPlaying(false)
-        setIsUsingSpeechFallback(false)
-        if (onStateChange) onStateChange(false)
-      },
-      () => {
-        setIsPlaying(true)
-      },
-    )
-
-    if (!success) {
-      setIsPlaying(false)
-      setIsUsingSpeechFallback(false)
-      if (onStateChange) onStateChange(false)
     }
   }
 
@@ -203,94 +252,79 @@ export function NarrationControl({
     }
   }
 
-  // Calculate SVG progress ring offset
   const progressRatio = duration > 0 ? currentTime / duration : 0
-  const radius = 18
+  const radius = 16
   const circumference = 2 * Math.PI * radius
   const strokeDashoffset = circumference - progressRatio * circumference
 
   return (
     <div
-      className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-slate-800/90 border border-slate-700/80 shadow-md backdrop-blur-md text-slate-100 ${className}`}
+      className={`inline-flex items-center gap-2 rounded-full gold-pill-btn text-amber-50 ${
+        compact ? 'px-2.5 py-1' : 'px-3.5 py-1.5'
+      } ${className}`}
     >
-      {/* Main Play / Pause Button with Progress Ring */}
       <motion.button
         type="button"
         onClick={togglePlay}
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
-        aria-label={isPlaying ? 'Pause narration' : 'Play narration'}
+        aria-label={isPlaying ? 'Pause narration' : 'Read to me'}
         aria-pressed={isPlaying}
-        title={isPlaying ? 'Pause Narration' : 'Play Narration'}
-        className="relative flex items-center justify-center w-10 h-10 rounded-full bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold shadow-sm focus:outline-none focus:ring-2 focus:ring-amber-300 cursor-pointer min-w-[40px] min-h-[40px]"
+        className="relative flex items-center gap-2 cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-300 rounded-full pr-1"
       >
-        {/* Subtle Progress Ring */}
-        {duration > 0 && !isUsingSpeechFallback && (
-          <svg className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none" viewBox="0 0 44 44">
-            <circle
-              cx="22"
-              cy="22"
-              r={radius}
-              className="stroke-amber-950/20"
-              strokeWidth="3"
-              fill="none"
-            />
-            <circle
-              cx="22"
-              cy="22"
-              r={radius}
-              className="stroke-amber-950 transition-all duration-200"
-              strokeWidth="3"
-              strokeDasharray={circumference}
-              strokeDashoffset={strokeDashoffset}
-              strokeLinecap="round"
-              fill="none"
-            />
-          </svg>
-        )}
+        <span className="relative flex items-center justify-center w-9 h-9 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 shadow-sm">
+          {duration > 0 && !isUsingSpeechFallback && (
+            <svg
+              className="absolute inset-0 w-full h-full -rotate-90 pointer-events-none"
+              viewBox="0 0 40 40"
+            >
+              <circle
+                cx="20"
+                cy="20"
+                r={radius}
+                className="stroke-amber-950/20"
+                strokeWidth="2.5"
+                fill="none"
+              />
+              <circle
+                cx="20"
+                cy="20"
+                r={radius}
+                className="stroke-amber-950 transition-all duration-200"
+                strokeWidth="2.5"
+                strokeDasharray={circumference}
+                strokeDashoffset={strokeDashoffset}
+                strokeLinecap="round"
+                fill="none"
+              />
+            </svg>
+          )}
+          {isPlaying ? (
+            <Pause className="w-4 h-4 text-slate-950 fill-current" aria-hidden />
+          ) : (
+            <Play className="w-4 h-4 text-slate-950 fill-current ml-0.5" aria-hidden />
+          )}
+        </span>
 
-        {isPlaying ? (
-          <Pause className="w-5 h-5 text-slate-950 fill-current" aria-hidden />
-        ) : (
-          <Play className="w-5 h-5 text-slate-950 fill-current ml-0.5" aria-hidden />
-        )}
+        <span className="text-sm font-bold tracking-wide text-amber-100 select-none whitespace-nowrap">
+          {isPlaying ? 'Pause story' : 'Read to me'}
+        </span>
       </motion.button>
 
-      {/* Label and Speaker Icon */}
-      <div className="flex items-center gap-1.5 text-xs font-semibold px-1">
-        <Volume2
-          className={`w-4 h-4 text-amber-300 ${isPlaying ? 'animate-pulse' : ''}`}
-          aria-hidden
-        />
-        <span className="text-slate-200 select-none">
-          {isPlaying ? 'Listening...' : 'Narration'}
-        </span>
-      </div>
-
-      {/* Mute Button */}
-      <button
-        type="button"
-        onClick={toggleMute}
-        aria-label={isMuted ? 'Unmute audio' : 'Mute audio'}
-        title={isMuted ? 'Unmute Audio' : 'Mute Audio'}
-        className="p-1.5 rounded-lg text-slate-400 hover:text-amber-300 hover:bg-slate-700/60 transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 cursor-pointer"
-      >
-        {isMuted ? (
-          <VolumeX className="w-4 h-4 text-rose-400" aria-hidden />
-        ) : (
-          <Volume2 className="w-4 h-4 text-slate-300" aria-hidden />
-        )}
-      </button>
-
-      {/* Subtle indicator if file is pending drop-in & using TTS */}
-      {audioError && isPlaying && isUsingSpeechFallback && (
-        <span
-          title="Playing auto-read narration"
-          className="flex items-center text-[10px] text-amber-300/80 px-1"
+      {!compact && (
+        <button
+          type="button"
+          onClick={toggleMute}
+          aria-label={isMuted ? 'Unmute narration' : 'Mute narration'}
+          title={isMuted ? 'Unmute Narration' : 'Mute Narration'}
+          className="p-1.5 rounded-full text-amber-200/75 hover:text-amber-200 hover:bg-white/10 transition-colors focus:outline-none focus:ring-2 focus:ring-amber-300 cursor-pointer"
         >
-          <AlertCircle className="w-3 h-3 text-amber-400 mr-1 inline" aria-hidden />
-          Read
-        </span>
+          {isMuted ? (
+            <VolumeX className="w-4 h-4 text-rose-300" aria-hidden />
+          ) : (
+            <Volume2 className="w-4 h-4 text-amber-200" aria-hidden />
+          )}
+        </button>
       )}
     </div>
   )

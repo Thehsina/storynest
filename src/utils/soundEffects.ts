@@ -205,3 +205,73 @@ export function playSound(
     // Safe fallback if AudioContext is not allowed or supported
   }
 }
+
+export function playPageTurnSound(isMuted: boolean = false): void {
+  if (isMuted) return
+
+  try {
+    const ctx = getAudioContext()
+    if (!ctx) return
+
+    const now = ctx.currentTime
+    const duration = 0.24
+    const bufferSize = Math.floor(ctx.sampleRate * duration)
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate)
+    const data = buffer.getChannelData(0)
+
+    for (let i = 0; i < bufferSize; i++) {
+      const env = Math.sin((i / bufferSize) * Math.PI)
+      data[i] = (Math.random() * 2 - 1) * env * 0.35
+    }
+
+    const noise = ctx.createBufferSource()
+    noise.buffer = buffer
+
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.frequency.setValueAtTime(1100, now)
+    filter.frequency.exponentialRampToValueAtTime(2200, now + duration * 0.6)
+    filter.Q.value = 1.4
+
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0.01, now)
+    gain.gain.linearRampToValueAtTime(0.14, now + 0.06)
+    gain.gain.exponentialRampToValueAtTime(0.001, now + duration)
+
+    noise.connect(filter)
+    filter.connect(gain)
+    gain.connect(ctx.destination)
+
+    noise.start(now)
+    noise.stop(now + duration + 0.02)
+  } catch {
+    // Safe fallback
+  }
+}
+
+export function playBookCoverSound(isMuted: boolean = false): void {
+  if (isMuted) return
+
+  try {
+    const ctx = getAudioContext()
+    if (!ctx) return
+
+    const now = ctx.currentTime
+    const freqs = [392.0, 493.88, 587.33]
+    freqs.forEach((freq, idx) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      const t = now + idx * 0.07
+      osc.type = 'sine'
+      osc.frequency.setValueAtTime(freq, t)
+      gain.gain.setValueAtTime(0.08, t)
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(t)
+      osc.stop(t + 0.38)
+    })
+  } catch {
+    // Safe fallback
+  }
+}

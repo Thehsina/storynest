@@ -55,6 +55,7 @@ export function speakText(
   text: string,
   onEnd?: () => void,
   onStart?: () => void,
+  onBoundaryChar?: (charIndex: number) => void,
 ): boolean {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     return false
@@ -123,6 +124,13 @@ export function speakText(
 
     if (onStart) utterance.onstart = onStart
     if (onEnd) utterance.onend = onEnd
+    if (onBoundaryChar) {
+      utterance.onboundary = (event) => {
+        if (typeof event.charIndex === 'number') {
+          onBoundaryChar(event.charIndex)
+        }
+      }
+    }
     utterance.onerror = () => {
       if (onEnd) onEnd()
     }

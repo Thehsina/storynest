@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Heart, Volume2, VolumeX, X } from 'lucide-react'
+import { Heart, Star, Trophy, Type, Volume2, VolumeX, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { useFavorites } from '../../hooks/useFavorites'
 import type { Story } from '../../types'
 
@@ -7,8 +7,14 @@ type ReaderHeaderProps = {
   story: Story
   currentPageIndex: number
   totalPages: number
+  isFinished: boolean
   isMuted: boolean
+  isZoomed: boolean
+  textSize: 'normal' | 'large'
   onToggleMute: () => void
+  onToggleZoom: () => void
+  onToggleTextSize: () => void
+  onSelectPage: (index: number) => void
   onExit: () => void
 }
 
@@ -16,60 +22,142 @@ export function ReaderHeader({
   story,
   currentPageIndex,
   totalPages,
+  isFinished,
   isMuted,
+  isZoomed,
+  textSize,
   onToggleMute,
+  onToggleZoom,
+  onToggleTextSize,
+  onSelectPage,
   onExit,
 }: ReaderHeaderProps) {
   const { isFavorite, toggleFavorite } = useFavorites()
   const favorited = isFavorite(story.id)
-  const progressPercent = Math.round(((currentPageIndex + 1) / totalPages) * 100)
 
   return (
-    <header className="relative z-40 flex flex-col justify-center px-4 py-2.5 sm:px-8 bg-slate-950/80 backdrop-blur-md text-slate-100 border-b border-slate-800/50">
-      <div className="flex items-center justify-between gap-2">
-        {/* Top Left: Exit Button + Logo Mark */}
-        <div className="flex items-center gap-2 sm:gap-3">
+    <header className="relative z-40 px-3 py-2.5 sm:px-6 sm:py-3.5 bg-gradient-to-b from-[#0b0e28]/80 via-[#0b0e28]/40 to-transparent text-slate-100 pointer-events-none">
+      <div className="max-w-7xl mx-auto flex items-center justify-between gap-2">
+        {/* Left: Exit Pill + Story Title */}
+        <div className="flex items-center gap-2.5 pointer-events-auto min-w-0">
           <button
             type="button"
             onClick={onExit}
             aria-label="Exit story reader"
             title="Exit Story Reader"
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-slate-900/80 hover:bg-slate-800 text-slate-200 border border-slate-700/60 shadow-md text-sm font-semibold transition-all focus:outline-none focus:ring-2 focus:ring-amber-400 min-h-[44px] min-w-[44px] cursor-pointer"
+            className="gold-pill-btn inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-amber-100 text-xs sm:text-sm font-bold transition-transform hover:scale-105 active:scale-95 focus:outline-none focus:ring-2 focus:ring-amber-300 min-h-[42px] cursor-pointer"
           >
-            <X className="w-5 h-5 text-amber-300" aria-hidden />
-            <span className="hidden sm:inline">Exit</span>
+            <X className="w-4 h-4 text-amber-300" aria-hidden />
+            <span className="hidden sm:inline">Library</span>
           </button>
-          <img src="/logo-mark.png" alt="" className="h-7 w-7 object-contain hidden xs:block" />
+
+          <div className="hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#171b46]/75 border border-amber-300/35 backdrop-blur-md shadow-md min-w-0">
+            <img src="/logo-mark.png" alt="" className="h-5 w-5 object-contain shrink-0" />
+            <h1 className="font-display text-sm md:text-base font-bold text-amber-100 truncate max-w-[180px] lg:max-w-[260px]">
+              {story.title}
+            </h1>
+          </div>
         </div>
 
-        {/* Center: Story Title & Page Pill Badge */}
-        <div className="flex flex-col items-center text-center px-2">
-          <h1 className="font-display text-sm sm:text-base md:text-lg font-bold text-amber-200 truncate max-w-[180px] sm:max-w-md tracking-wide">
-            {story.title}
-          </h1>
-          <span className="hidden md:inline-block text-[11px] sm:text-xs font-medium text-amber-300/80 tracking-wider">
-            Page {currentPageIndex + 1} of {totalPages}
+        {/* Center: TaleBloom-style Star-Dot Progress Bar */}
+        <nav
+          aria-label="Story page progress"
+          className="pointer-events-auto hidden md:flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#171b46]/80 border border-amber-300/35 backdrop-blur-md shadow-lg"
+        >
+          {Array.from({ length: totalPages }).map((_, idx) => {
+            const isCurrent = !isFinished && idx === currentPageIndex
+            const isVisited = isFinished || idx <= currentPageIndex
+            return (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => onSelectPage(idx)}
+                aria-label={`Go to page ${idx + 1}`}
+                aria-current={isCurrent ? 'page' : undefined}
+                title={`Page ${idx + 1}`}
+                className="p-1 rounded-full focus:outline-none focus:ring-2 focus:ring-amber-300 cursor-pointer transition-transform hover:scale-125"
+              >
+                <motion.span
+                  animate={{ scale: isCurrent ? 1.25 : 1 }}
+                  transition={{ type: 'spring', stiffness: 360, damping: 24 }}
+                  className="flex items-center justify-center"
+                >
+                  <Star
+                    className={`w-4 h-4 transition-colors ${
+                      isCurrent
+                        ? 'text-amber-300 fill-amber-300 drop-shadow-[0_0_8px_rgba(253,224,71,0.9)]'
+                        : isVisited
+                          ? 'text-amber-400/80 fill-amber-400/60'
+                          : 'text-slate-400/60 fill-slate-600/20'
+                    }`}
+                    aria-hidden
+                  />
+                </motion.span>
+              </button>
+            )
+          })}
+          <span className="mx-0.5 text-amber-300/40" aria-hidden>
+            ·
           </span>
-        </div>
+          <span
+            title="The End"
+            className={`p-1 rounded-full ${
+              isFinished
+                ? 'text-amber-300 drop-shadow-[0_0_8px_rgba(253,224,71,0.9)]'
+                : 'text-slate-400/50'
+            }`}
+          >
+            <Trophy className="w-4 h-4" aria-hidden />
+          </span>
+        </nav>
 
-        {/* Top Right: Sound Effect Mute & Favorite Buttons */}
-        <div className="flex items-center gap-2">
+        {/* Right: Look Closer, Text Size, Sound, Favorite */}
+        <div className="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+          <button
+            type="button"
+            onClick={onToggleZoom}
+            aria-label={isZoomed ? 'Zoom out book view' : 'Look closer at 3D book'}
+            aria-pressed={isZoomed}
+            title={isZoomed ? 'Zoom Out' : 'Look Closer'}
+            className={`gold-pill-btn p-2.5 rounded-full flex items-center justify-center min-w-[42px] min-h-[42px] cursor-pointer transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-amber-300 ${
+              isZoomed ? 'ring-2 ring-amber-300 text-amber-300' : 'text-amber-100'
+            }`}
+          >
+            {isZoomed ? (
+              <ZoomOut className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden />
+            ) : (
+              <ZoomIn className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleTextSize}
+            aria-label={textSize === 'large' ? 'Switch to normal text size' : 'Switch to large text size'}
+            aria-pressed={textSize === 'large'}
+            title={textSize === 'large' ? 'Normal Text Size' : 'Large Text Size'}
+            className={`gold-pill-btn px-2.5 py-2 rounded-full flex items-center gap-1 min-w-[42px] min-h-[42px] justify-center cursor-pointer transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-amber-300 ${
+              textSize === 'large' ? 'ring-2 ring-amber-300 text-amber-300' : 'text-amber-100'
+            }`}
+          >
+            <Type className="w-4 h-4" aria-hidden />
+            <span className="text-[11px] font-bold hidden sm:inline">
+              {textSize === 'large' ? 'Lg' : 'Aa'}
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={onToggleMute}
             aria-label={isMuted ? 'Unmute sound effects' : 'Mute sound effects'}
             aria-pressed={isMuted}
             title={isMuted ? 'Unmute Sound Effects' : 'Mute Sound Effects'}
-            className={`p-2.5 rounded-full border transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer ${
-              isMuted
-                ? 'bg-rose-950/50 text-rose-300 border-rose-800/60'
-                : 'bg-slate-900/80 hover:bg-slate-800 text-slate-200 border-slate-700/60'
-            }`}
+            className="gold-pill-btn p-2.5 rounded-full flex items-center justify-center min-w-[42px] min-h-[42px] cursor-pointer transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-amber-300"
           >
             {isMuted ? (
-              <VolumeX className="w-5 h-5 text-rose-400" aria-hidden />
+              <VolumeX className="w-4 h-4 sm:w-5 sm:h-5 text-rose-300" aria-hidden />
             ) : (
-              <Volume2 className="w-5 h-5 text-slate-300" aria-hidden />
+              <Volume2 className="w-4 h-4 sm:w-5 sm:h-5 text-amber-200" aria-hidden />
             )}
           </button>
 
@@ -83,37 +171,16 @@ export function ReaderHeader({
             }
             aria-pressed={favorited}
             title={favorited ? 'Favorited' : 'Add to Favorites'}
-            className={`p-2.5 rounded-full border transition-colors focus:outline-none focus:ring-2 focus:ring-amber-400 min-w-[44px] min-h-[44px] flex items-center justify-center cursor-pointer ${
-              favorited
-                ? 'bg-rose-500/20 text-rose-400 border-rose-500/40'
-                : 'bg-slate-900/80 hover:bg-slate-800 text-slate-300 border-slate-700/60'
-            }`}
+            className="gold-pill-btn p-2.5 rounded-full flex items-center justify-center min-w-[42px] min-h-[42px] cursor-pointer transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-amber-300"
           >
             <Heart
-              className={`w-5 h-5 ${
-                favorited ? 'fill-rose-500 text-rose-500' : ''
+              className={`w-4 h-4 sm:w-5 sm:h-5 ${
+                favorited ? 'fill-rose-400 text-rose-400' : 'text-amber-100'
               }`}
               aria-hidden
             />
           </button>
         </div>
-      </div>
-
-      {/* Sleek Reading Progress Bar (Visible on Desktop/Tablet) */}
-      <div
-        className="hidden md:block absolute bottom-0 left-0 right-0 h-1 bg-slate-900/80 overflow-hidden"
-        role="progressbar"
-        aria-valuenow={progressPercent}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-label="Reading progress"
-      >
-        <motion.div
-          className="h-full bg-gradient-to-r from-amber-500 via-amber-300 to-yellow-200 shadow-[0_0_10px_rgba(251,191,36,0.9)]"
-          initial={{ width: '0%' }}
-          animate={{ width: `${progressPercent}%` }}
-          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        />
       </div>
     </header>
   )
